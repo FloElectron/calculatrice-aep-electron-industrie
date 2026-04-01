@@ -91,7 +91,11 @@ const RENDEMENTS = [50, 60, 70, 80];
 
 // Modes de durée avec leurs heures associées
 const MODES_DUREE = {
-  journalier: { label: 'Journalier', heures: 24 },
+  '1h': { label: '1 heure', heures: 1 },
+  '4h': { label: '4 heures', heures: 4 },
+  '8h': { label: '8 heures', heures: 8 },
+  '12h': { label: '12 heures', heures: 12 },
+  journalier: { label: 'Journalier (24h)', heures: 24 },
   mensuel: { label: 'Mensuel', heures: 24 * 30 },
   annuel: { label: 'Annuel', heures: 24 * 365 }
 };
