@@ -1,15 +1,22 @@
 /**
- * Calculatrice de Potentiel Énergétique AEP
+ * Calculatrice de Potentiel Énergétique AEP - ELECTRON INDUSTRIE
  * 
  * Application autonome pour calculer le potentiel énergétique d'un réseau 
- * d'Alimentation en Eau Potable (AEP) à partir de la pression, du débit,
- * du rendement et d'une durée d'exploitation.
+ * d'Alimentation en Eau Potable (AEP) avec contrainte de pression aval minimale.
+ * 
+ * CONTRAINTE MAJEURE: La pression aval ne doit jamais descendre en dessous de 3 bars.
+ * Seule la pression exploitable (amont - 3 bars) est valorisable.
  * 
  * Formules utilisées:
- * - Si débit en m³/h : P(W) = 27.78 × pression(bar) × débit(m³/h)
- * - Si débit en L/min : P(W) = 1.667 × pression(bar) × débit(L/min)
+ * - Pression exploitable = max(Pression amont - 3, 0)
+ * - Si débit en m³/h : P(W) = 27.78 × pression exploitable(bar) × débit(m³/h)
+ * - Si débit en L/min : P(W) = 1.667 × pression exploitable(bar) × débit(L/min)
  * - Puissance utile : P utile = P théorique × rendement
  * - Energie : E(kWh) = P(kW) × durée(h)
+ * 
+ * Tarifs:
+ * - Vente EDF: 0,04 €/kWh
+ * - Autoconsommation: 0,19 €/kWh
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
@@ -29,7 +36,9 @@ import {
   Droplets,
   Gauge,
   Clock,
-  Check
+  Check,
+  AlertTriangle,
+  Euro
 } from 'lucide-react';
 import { Button } from './ui/button';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
@@ -64,8 +73,14 @@ import { toast } from 'sonner';
 // CONSTANTES ET CONFIGURATION
 // ============================================================================
 
-// Pressions disponibles (1 à 8 bars)
-const PRESSIONS = [1, 2, 3, 4, 5, 6, 7, 8];
+// Logo Electron Industrie
+const LOGO_URL = "https://customer-assets.emergentagent.com/job_pressure-flow-calc/artifacts/fri9fbwq_ELECTRON%20INDUSTRIE%20PPT.png";
+
+// Pression aval minimale imposée (seuil de service)
+const PRESSION_AVAL_MIN = 3;
+
+// Pressions amont disponibles (1 à 8 bars)
+const PRESSIONS_AMONT = [1, 2, 3, 4, 5, 6, 7, 8];
 
 // Débits selon l'unité
 const DEBITS_LMIN = [1, 10, 20, 50, 100];
@@ -81,9 +96,15 @@ const MODES_DUREE = {
   annuel: { label: 'Annuel', heures: 24 * 365 }
 };
 
+// Tarifs énergétiques (€/kWh)
+const TARIFS = {
+  venteEDF: 0.04,      // 4 centimes d'euro par kWh
+  autoconsommation: 0.19  // 19 centimes d'euro par kWh
+};
+
 // Valeurs par défaut
 const DEFAULTS = {
-  pression: 4,
+  pressionAmont: 4,
   unite: 'm3h',
   debit: 10,
   rendement: 70,
@@ -95,17 +116,28 @@ const DEFAULTS = {
 // ============================================================================
 
 /**
+ * Calcule la pression exploitable
+ * @param {number} pressionAmont - Pression amont en bars
+ * @returns {number} Pression exploitable en bars (minimum 0)
+ */
+const calculerPressionExploitable = (pressionAmont) => {
+  return Math.max(pressionAmont - PRESSION_AVAL_MIN, 0);
+};
+
+/**
  * Calcule la puissance théorique en Watts
- * @param {number} pression - Pression en bars
+ * @param {number} pressionExploitable - Pression exploitable en bars
  * @param {number} debit - Débit
  * @param {string} unite - Unité de débit ('lmin' ou 'm3h')
  * @returns {number} Puissance théorique en W
  */
-const calculerPuissanceTheorique = (pression, debit, unite) => {
+const calculerPuissanceTheorique = (pressionExploitable, debit, unite) => {
+  if (pressionExploitable <= 0) return 0;
+  
   if (unite === 'm3h') {
-    return 27.78 * pression * debit;
+    return 27.78 * pressionExploitable * debit;
   } else {
-    return 1.667 * pression * debit;
+    return 1.667 * pressionExploitable * debit;
   }
 };
 
@@ -130,6 +162,18 @@ const calculerEnergie = (puissanceKW, heures) => {
 };
 
 /**
+ * Calcule les revenus potentiels
+ * @param {number} energieKWh - Énergie en kWh
+ * @returns {object} Revenus vente EDF et autoconsommation
+ */
+const calculerRevenus = (energieKWh) => {
+  return {
+    venteEDF: energieKWh * TARIFS.venteEDF,
+    autoconsommation: energieKWh * TARIFS.autoconsommation
+  };
+};
+
+/**
  * Formate un nombre avec séparateur de milliers
  * @param {number} value - Valeur à formater
  * @param {number} decimals - Nombre de décimales
@@ -142,13 +186,27 @@ const formatNumber = (value, decimals = 2) => {
   }).format(value);
 };
 
+/**
+ * Formate un prix en euros
+ * @param {number} value - Valeur en euros
+ * @returns {string} Prix formaté
+ */
+const formatPrice = (value) => {
+  return new Intl.NumberFormat('fr-FR', {
+    style: 'currency',
+    currency: 'EUR',
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2
+  }).format(value);
+};
+
 // ============================================================================
 // COMPOSANT PRINCIPAL
 // ============================================================================
 
 export const EnergyCalculator = () => {
   // États des paramètres
-  const [pression, setPression] = useState(DEFAULTS.pression);
+  const [pressionAmont, setPressionAmont] = useState(DEFAULTS.pressionAmont);
   const [unite, setUnite] = useState(DEFAULTS.unite);
   const [debit, setDebit] = useState(DEFAULTS.debit);
   const [rendement, setRendement] = useState(DEFAULTS.rendement);
@@ -162,6 +220,9 @@ export const EnergyCalculator = () => {
 
   // Débits disponibles selon l'unité
   const debitsDisponibles = unite === 'lmin' ? DEBITS_LMIN : DEBITS_M3H;
+
+  // Pression exploitable calculée
+  const pressionExploitable = calculerPressionExploitable(pressionAmont);
 
   // Ajuster le débit si nécessaire lors du changement d'unité
   const handleUniteChange = (newUnite) => {
@@ -180,22 +241,28 @@ export const EnergyCalculator = () => {
   // ============================================================================
   
   const resultats = useMemo(() => {
-    const puissanceTheoriqueW = calculerPuissanceTheorique(pression, debit, unite);
+    const puissanceTheoriqueW = calculerPuissanceTheorique(pressionExploitable, debit, unite);
     const puissanceTheoriqueKW = puissanceTheoriqueW / 1000;
     const puissanceUtileW = calculerPuissanceUtile(puissanceTheoriqueW, rendement);
     const puissanceUtileKW = puissanceUtileW / 1000;
     const energieTheoriqueKWh = calculerEnergie(puissanceTheoriqueKW, dureeHeures);
     const energieUtileKWh = calculerEnergie(puissanceUtileKW, dureeHeures);
+    const revenus = calculerRevenus(energieUtileKWh);
 
     return {
+      pressionAmont,
+      pressionAval: PRESSION_AVAL_MIN,
+      pressionExploitable,
       puissanceTheoriqueW,
       puissanceTheoriqueKW,
       puissanceUtileW,
       puissanceUtileKW,
       energieTheoriqueKWh,
-      energieUtileKWh
+      energieUtileKWh,
+      revenusVenteEDF: revenus.venteEDF,
+      revenusAutoconsommation: revenus.autoconsommation
     };
-  }, [pression, debit, unite, rendement, dureeHeures]);
+  }, [pressionAmont, pressionExploitable, debit, unite, rendement, dureeHeures]);
 
   // ============================================================================
   // GÉNÉRATION DU TABLEAU DE COMBINAISONS
@@ -208,17 +275,22 @@ export const EnergyCalculator = () => {
     ['lmin', 'm3h'].forEach(u => {
       const debits = u === 'lmin' ? DEBITS_LMIN : DEBITS_M3H;
       
-      PRESSIONS.forEach(p => {
+      PRESSIONS_AMONT.forEach(pAmont => {
+        const pExploitable = calculerPressionExploitable(pAmont);
+        
         debits.forEach(d => {
-          const puissanceTheoriqueW = calculerPuissanceTheorique(p, d, u);
+          const puissanceTheoriqueW = calculerPuissanceTheorique(pExploitable, d, u);
           const puissanceTheoriqueKW = puissanceTheoriqueW / 1000;
           const puissanceUtileW = calculerPuissanceUtile(puissanceTheoriqueW, rendement);
           const puissanceUtileKW = puissanceUtileW / 1000;
           const energieTheoriqueKWh = calculerEnergie(puissanceTheoriqueKW, dureeHeures);
           const energieUtileKWh = calculerEnergie(puissanceUtileKW, dureeHeures);
+          const revenus = calculerRevenus(energieUtileKWh);
 
           combinaisons.push({
-            pression: p,
+            pressionAmont: pAmont,
+            pressionAval: PRESSION_AVAL_MIN,
+            pressionExploitable: pExploitable,
             debit: d,
             unite: u,
             uniteLabel: u === 'lmin' ? 'L/min' : 'm³/h',
@@ -230,15 +302,19 @@ export const EnergyCalculator = () => {
             puissanceUtileKW,
             energieTheoriqueKWh,
             energieUtileKWh,
+            revenusVenteEDF: revenus.venteEDF,
+            revenusAutoconsommation: revenus.autoconsommation,
             // Marqueur pour identifier la sélection actuelle
-            isSelected: p === pression && d === debit && u === unite
+            isSelected: pAmont === pressionAmont && d === debit && u === unite,
+            // Marqueur pour pression non exploitable
+            isNonExploitable: pExploitable === 0
           });
         });
       });
     });
 
     return combinaisons;
-  }, [rendement, mode, dureeHeures, pression, debit, unite]);
+  }, [rendement, mode, dureeHeures, pressionAmont, debit, unite]);
 
   // Filtrage du tableau
   const tableauFiltre = useMemo(() => {
@@ -246,7 +322,7 @@ export const EnergyCalculator = () => {
     
     const term = searchTerm.toLowerCase();
     return tableauCombinaisons.filter(row => 
-      row.pression.toString().includes(term) ||
+      row.pressionAmont.toString().includes(term) ||
       row.debit.toString().includes(term) ||
       row.uniteLabel.toLowerCase().includes(term) ||
       row.mode.toLowerCase().includes(term)
@@ -294,7 +370,7 @@ export const EnergyCalculator = () => {
 
   // Réinitialiser aux valeurs par défaut
   const handleReset = useCallback(() => {
-    setPression(DEFAULTS.pression);
+    setPressionAmont(DEFAULTS.pressionAmont);
     setUnite(DEFAULTS.unite);
     setDebit(DEFAULTS.debit);
     setRendement(DEFAULTS.rendement);
@@ -308,10 +384,12 @@ export const EnergyCalculator = () => {
   const handleCopy = useCallback(() => {
     const uniteLabel = unite === 'lmin' ? 'L/min' : 'm³/h';
     const text = `
-Calculatrice AEP - Résultats
-=============================
+Calculatrice AEP - ELECTRON INDUSTRIE
+======================================
 Paramètres:
-- Pression: ${pression} bar
+- Pression amont: ${pressionAmont} bar
+- Pression aval minimale: ${PRESSION_AVAL_MIN} bar
+- Pression exploitable: ${pressionExploitable} bar
 - Débit: ${debit} ${uniteLabel}
 - Rendement: ${rendement}%
 - Mode: ${MODES_DUREE[mode].label} (${dureeHeures}h)
@@ -321,6 +399,10 @@ Résultats:
 - Puissance utile: ${formatNumber(resultats.puissanceUtileW)} W (${formatNumber(resultats.puissanceUtileKW)} kW)
 - Énergie théorique: ${formatNumber(resultats.energieTheoriqueKWh)} kWh
 - Énergie utile: ${formatNumber(resultats.energieUtileKWh)} kWh
+
+Revenus potentiels (période: ${MODES_DUREE[mode].label}):
+- Vente EDF (0,04 €/kWh): ${formatPrice(resultats.revenusVenteEDF)}
+- Autoconsommation (0,19 €/kWh): ${formatPrice(resultats.revenusAutoconsommation)}
     `.trim();
     
     navigator.clipboard.writeText(text).then(() => {
@@ -328,13 +410,15 @@ Résultats:
       toast.success('Résultats copiés dans le presse-papiers');
       setTimeout(() => setCopied(false), 2000);
     });
-  }, [pression, debit, unite, rendement, mode, dureeHeures, resultats]);
+  }, [pressionAmont, pressionExploitable, debit, unite, rendement, mode, dureeHeures, resultats]);
 
   // Export CSV
   const handleExportCSV = useCallback(() => {
     // En-têtes
     const headers = [
-      'Pression (bar)',
+      'Pression amont (bar)',
+      'Pression aval min (bar)',
+      'Pression exploitable (bar)',
       'Débit',
       'Unité',
       'Rendement (%)',
@@ -344,12 +428,16 @@ Résultats:
       'Puissance utile (W)',
       'Puissance utile (kW)',
       'Énergie théorique (kWh)',
-      'Énergie utile (kWh)'
+      'Énergie utile (kWh)',
+      'Revenus vente EDF (€)',
+      'Revenus autoconsommation (€)'
     ];
     
     // Données
     const rows = tableauTrie.map(row => [
-      row.pression,
+      row.pressionAmont,
+      row.pressionAval,
+      row.pressionExploitable,
       row.debit,
       row.uniteLabel,
       row.rendement,
@@ -359,7 +447,9 @@ Résultats:
       row.puissanceUtileW.toFixed(2),
       row.puissanceUtileKW.toFixed(4),
       row.energieTheoriqueKWh.toFixed(2),
-      row.energieUtileKWh.toFixed(2)
+      row.energieUtileKWh.toFixed(2),
+      row.revenusVenteEDF.toFixed(2),
+      row.revenusAutoconsommation.toFixed(2)
     ]);
     
     // Création du CSV avec BOM pour Excel
@@ -395,8 +485,18 @@ Résultats:
       >
         <div className="max-w-7xl mx-auto space-y-6">
           
-          {/* En-tête */}
-          <header className="text-center space-y-2 mb-8">
+          {/* En-tête avec logo */}
+          <header className="text-center space-y-4 mb-8">
+            {/* Logo Electron Industrie */}
+            <div className="flex justify-center mb-4">
+              <img 
+                src={LOGO_URL} 
+                alt="Electron Industrie - Bureau d'études Industrie Mécanique" 
+                className="h-24 md:h-32 w-auto object-contain"
+                data-testid="electron-logo"
+              />
+            </div>
+            
             <div className="flex items-center justify-center gap-3">
               <Zap className="h-8 w-8 text-[#1E3A8A]" />
               <h1 
@@ -407,9 +507,15 @@ Résultats:
                 Calculatrice de potentiel énergétique AEP
               </h1>
             </div>
-            <p className="text-sm md:text-base text-[#475569] max-w-2xl mx-auto">
-              Estimation du potentiel théorique et utile d'un réseau d'Alimentation en Eau Potable
+            <p className="text-sm md:text-base text-[#475569] max-w-3xl mx-auto">
+              Estimation du potentiel récupérable au-dessus du seuil de pression aval minimal de <strong>3 bars</strong>
             </p>
+            
+            {/* Alerte contrainte pression */}
+            <div className="inline-flex items-center gap-2 bg-amber-50 border border-amber-200 text-amber-800 px-4 py-2 rounded-sm text-sm">
+              <AlertTriangle className="h-4 w-4" />
+              <span>Contrainte: La pression aval ne doit jamais descendre en dessous de 3 bars</span>
+            </div>
           </header>
 
           {/* Grille principale: Paramètres + Résultats */}
@@ -425,33 +531,51 @@ Résultats:
               </CardHeader>
               <CardContent className="space-y-6">
                 
-                {/* Pression */}
+                {/* Pression Amont */}
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <Label className="text-sm font-medium text-[#0F172A]">
-                      Pression
+                      Pression amont
                     </Label>
                     <Badge 
                       variant="secondary" 
                       className="font-mono-data bg-[#E2E8F0] text-[#0F172A] rounded-sm"
-                      data-testid="pression-badge"
+                      data-testid="pression-amont-badge"
                     >
-                      {pression} bar
+                      {pressionAmont} bar
                     </Badge>
                   </div>
                   <Slider
                     data-testid="pression-slider"
-                    value={[pression]}
-                    onValueChange={(v) => setPression(v[0])}
+                    value={[pressionAmont]}
+                    onValueChange={(v) => setPressionAmont(v[0])}
                     min={1}
                     max={8}
                     step={1}
                     className="w-full"
                   />
                   <div className="flex justify-between text-xs text-[#475569] font-mono-data">
-                    {PRESSIONS.map(p => (
-                      <span key={p}>{p}</span>
+                    {PRESSIONS_AMONT.map(p => (
+                      <span key={p} className={p <= 3 ? 'text-amber-600' : ''}>{p}</span>
                     ))}
+                  </div>
+                </div>
+
+                {/* Affichage des pressions */}
+                <div className="grid grid-cols-3 gap-3 p-3 bg-[#F1F5F9] rounded-sm border border-[#CBD5E1]">
+                  <div className="text-center">
+                    <div className="text-xs text-[#475569] uppercase tracking-wide">Amont</div>
+                    <div className="text-lg font-semibold text-[#0F172A] font-mono-data">{pressionAmont} bar</div>
+                  </div>
+                  <div className="text-center border-x border-[#CBD5E1]">
+                    <div className="text-xs text-amber-600 uppercase tracking-wide">Aval min.</div>
+                    <div className="text-lg font-semibold text-amber-600 font-mono-data">{PRESSION_AVAL_MIN} bar</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-xs text-[#059669] uppercase tracking-wide">Exploitable</div>
+                    <div className={`text-lg font-semibold font-mono-data ${pressionExploitable > 0 ? 'text-[#059669]' : 'text-red-500'}`}>
+                      {pressionExploitable} bar
+                    </div>
                   </div>
                 </div>
 
@@ -643,6 +767,34 @@ Résultats:
               </CardHeader>
               <CardContent className="space-y-4">
                 
+                {/* Pressions */}
+                <div className="grid grid-cols-3 gap-2 bg-[#172554]/50 rounded-sm p-3">
+                  <div className="text-center">
+                    <div className="text-[#93C5FD] text-xs uppercase">Amont</div>
+                    <div className="text-xl font-semibold text-white font-mono-data">{pressionAmont} bar</div>
+                  </div>
+                  <div className="text-center border-x border-[#3B82F6]/30">
+                    <div className="text-amber-300 text-xs uppercase">Aval min.</div>
+                    <div className="text-xl font-semibold text-amber-300 font-mono-data">{PRESSION_AVAL_MIN} bar</div>
+                  </div>
+                  <div className="text-center">
+                    <div className="text-[#6EE7B7] text-xs uppercase">Exploitable</div>
+                    <div className={`text-xl font-semibold font-mono-data ${pressionExploitable > 0 ? 'text-[#6EE7B7]' : 'text-red-400'}`}>
+                      {pressionExploitable} bar
+                    </div>
+                  </div>
+                </div>
+
+                {/* Alerte si pression non exploitable */}
+                {pressionExploitable === 0 && (
+                  <div className="bg-red-500/20 border border-red-400/50 rounded-sm p-3 flex items-center gap-2">
+                    <AlertTriangle className="h-5 w-5 text-red-400" />
+                    <span className="text-red-200 text-sm">
+                      Pression insuffisante - Aucune énergie récupérable
+                    </span>
+                  </div>
+                )}
+                
                 {/* Puissance théorique */}
                 <div className="bg-[#172554]/50 rounded-sm p-4">
                   <div className="text-[#93C5FD] text-xs uppercase tracking-wider mb-1">
@@ -723,10 +875,67 @@ Résultats:
                   </div>
                 </div>
 
+                <Separator className="bg-[#3B82F6]/30" />
+
+                {/* Revenus potentiels */}
+                <div className="space-y-3">
+                  <div className="text-white text-sm font-medium flex items-center gap-2">
+                    <Euro className="h-4 w-4" />
+                    Revenus potentiels ({MODES_DUREE[mode].label.toLowerCase()})
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="bg-[#172554]/50 rounded-sm p-4">
+                      <div className="text-[#93C5FD] text-xs uppercase tracking-wider mb-1 flex items-center gap-1">
+                        Vente EDF
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <Info className="h-3 w-3" />
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Tarif: 0,04 €/kWh</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </div>
+                      <div className="flex flex-col">
+                        <span 
+                          className="text-xl font-semibold text-white font-mono-data"
+                          data-testid="revenus-vente-edf"
+                        >
+                          {formatPrice(resultats.revenusVenteEDF)}
+                        </span>
+                        <span className="text-[#93C5FD] text-xs">à 0,04 €/kWh</span>
+                      </div>
+                    </div>
+                    <div className="bg-[#059669]/30 rounded-sm p-4 border border-[#059669]/50">
+                      <div className="text-[#6EE7B7] text-xs uppercase tracking-wider mb-1 flex items-center gap-1">
+                        Autoconsommation
+                        <Tooltip>
+                          <TooltipTrigger>
+                            <Info className="h-3 w-3" />
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>Tarif: 0,19 €/kWh</p>
+                          </TooltipContent>
+                        </Tooltip>
+                      </div>
+                      <div className="flex flex-col">
+                        <span 
+                          className="text-xl font-semibold text-white font-mono-data"
+                          data-testid="revenus-autoconsommation"
+                        >
+                          {formatPrice(resultats.revenusAutoconsommation)}
+                        </span>
+                        <span className="text-[#6EE7B7] text-xs">à 0,19 €/kWh</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Récapitulatif des paramètres */}
                 <div className="bg-[#172554]/30 rounded-sm p-3 mt-4">
                   <div className="text-xs text-[#93C5FD] flex flex-wrap gap-x-4 gap-y-1 font-mono-data">
-                    <span>Pression: {pression} bar</span>
+                    <span>P. amont: {pressionAmont} bar</span>
+                    <span>P. exploit.: {pressionExploitable} bar</span>
                     <span>Débit: {debit} {unite === 'lmin' ? 'L/min' : 'm³/h'}</span>
                     <span>Rendement: {rendement}%</span>
                   </div>
@@ -741,23 +950,31 @@ Résultats:
               <div className="flex gap-3">
                 <Info className="h-5 w-5 text-[#1E3A8A] flex-shrink-0 mt-0.5" />
                 <div className="space-y-2 text-sm text-[#475569]">
-                  <p className="font-medium text-[#0F172A]">Hypothèses de calcul</p>
+                  <p className="font-medium text-[#0F172A]">Hypothèses de calcul et contraintes</p>
                   <ul className="list-disc list-inside space-y-1 text-xs">
                     <li>
-                      <strong>Puissance théorique:</strong> Potentiel hydraulique maximal calculé à partir de la pression et du débit
-                      (P = 27,78 × Q × H pour m³/h ou P = 1,667 × Q × H pour L/min)
+                      <strong>Pression amont:</strong> Pression disponible à l'entrée du système de récupération
+                    </li>
+                    <li>
+                      <strong>Pression aval minimale (3 bars):</strong> Seuil de service incompressible pour garantir le fonctionnement du réseau AEP
+                    </li>
+                    <li>
+                      <strong>Pression exploitable:</strong> Différence entre pression amont et seuil minimal = max(P.amont - 3, 0)
+                    </li>
+                    <li>
+                      <strong>Puissance théorique:</strong> P = 27,78 × Q × ΔP (m³/h) ou P = 1,667 × Q × ΔP (L/min)
                     </li>
                     <li>
                       <strong>Puissance utile:</strong> Puissance réellement exploitable après application du rendement de la turbine
                     </li>
                     <li>
-                      <strong>Énergie:</strong> Quantité d'énergie produite sur la période sélectionnée (E = P × t)
+                      <strong>Tarifs:</strong> Vente EDF = 0,04 €/kWh | Autoconsommation = 0,19 €/kWh
                     </li>
                   </ul>
                   <p className="text-xs italic pt-2 border-t border-[#CBD5E1]">
                     <Droplets className="h-3 w-3 inline mr-1" />
-                    Note: La récupération réelle dépend des contraintes hydrauliques du réseau (pertes de charge, variations de débit, 
-                    disponibilité du point de prélèvement). Ces valeurs sont des estimations théoriques.
+                    Note: La récupération réelle dépend des contraintes hydrauliques du réseau. Les 3 bars de pression aval 
+                    constituent une réserve de service non exploitable pour garantir l'alimentation en eau des usagers.
                   </p>
                 </div>
               </div>
@@ -821,93 +1038,68 @@ Résultats:
                         <TableRow className="border-b-2 border-[#CBD5E1]">
                           <TableHead 
                             className="cursor-pointer hover:bg-[#F1F5F9] transition-colors text-xs font-semibold text-[#0F172A]"
-                            onClick={() => handleSort('pression')}
-                            data-testid="sort-pression"
+                            onClick={() => handleSort('pressionAmont')}
                           >
                             <div className="flex items-center gap-1">
-                              Pression (bar)
-                              {getSortIcon('pression')}
+                              P. amont
+                              {getSortIcon('pressionAmont')}
+                            </div>
+                          </TableHead>
+                          <TableHead className="text-xs font-semibold text-amber-600">P. aval min</TableHead>
+                          <TableHead 
+                            className="cursor-pointer hover:bg-[#F1F5F9] transition-colors text-xs font-semibold text-[#059669]"
+                            onClick={() => handleSort('pressionExploitable')}
+                          >
+                            <div className="flex items-center gap-1">
+                              P. exploit.
+                              {getSortIcon('pressionExploitable')}
                             </div>
                           </TableHead>
                           <TableHead 
                             className="cursor-pointer hover:bg-[#F1F5F9] transition-colors text-xs font-semibold text-[#0F172A]"
                             onClick={() => handleSort('debit')}
-                            data-testid="sort-debit"
                           >
                             <div className="flex items-center gap-1">
                               Débit
                               {getSortIcon('debit')}
                             </div>
                           </TableHead>
-                          <TableHead 
-                            className="cursor-pointer hover:bg-[#F1F5F9] transition-colors text-xs font-semibold text-[#0F172A]"
-                            onClick={() => handleSort('unite')}
-                            data-testid="sort-unite"
-                          >
-                            <div className="flex items-center gap-1">
-                              Unité
-                              {getSortIcon('unite')}
-                            </div>
-                          </TableHead>
-                          <TableHead className="text-xs font-semibold text-[#0F172A]">Rendement</TableHead>
-                          <TableHead className="text-xs font-semibold text-[#0F172A]">Mode</TableHead>
-                          <TableHead 
-                            className="cursor-pointer hover:bg-[#F1F5F9] transition-colors text-xs font-semibold text-[#0F172A] text-right"
-                            onClick={() => handleSort('puissanceTheoriqueW')}
-                            data-testid="sort-puissance-theo"
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              P. théo. (W)
-                              {getSortIcon('puissanceTheoriqueW')}
-                            </div>
-                          </TableHead>
+                          <TableHead className="text-xs font-semibold text-[#0F172A]">Unité</TableHead>
+                          <TableHead className="text-xs font-semibold text-[#0F172A]">Rend.</TableHead>
                           <TableHead className="text-xs font-semibold text-[#0F172A] text-right">P. théo. (kW)</TableHead>
-                          <TableHead 
-                            className="cursor-pointer hover:bg-[#F1F5F9] transition-colors text-xs font-semibold text-[#0F172A] text-right"
-                            onClick={() => handleSort('puissanceUtileW')}
-                            data-testid="sort-puissance-utile"
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              P. utile (W)
-                              {getSortIcon('puissanceUtileW')}
-                            </div>
-                          </TableHead>
                           <TableHead className="text-xs font-semibold text-[#0F172A] text-right">P. utile (kW)</TableHead>
                           <TableHead 
                             className="cursor-pointer hover:bg-[#F1F5F9] transition-colors text-xs font-semibold text-[#0F172A] text-right"
-                            onClick={() => handleSort('energieTheoriqueKWh')}
-                            data-testid="sort-energie-theo"
-                          >
-                            <div className="flex items-center justify-end gap-1">
-                              E. théo. (kWh)
-                              {getSortIcon('energieTheoriqueKWh')}
-                            </div>
-                          </TableHead>
-                          <TableHead 
-                            className="cursor-pointer hover:bg-[#F1F5F9] transition-colors text-xs font-semibold text-[#0F172A] text-right"
                             onClick={() => handleSort('energieUtileKWh')}
-                            data-testid="sort-energie-utile"
                           >
                             <div className="flex items-center justify-end gap-1">
                               E. utile (kWh)
                               {getSortIcon('energieUtileKWh')}
                             </div>
                           </TableHead>
+                          <TableHead className="text-xs font-semibold text-[#0F172A] text-right">Vente EDF</TableHead>
+                          <TableHead className="text-xs font-semibold text-[#059669] text-right">Autocons.</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
                         {tableauTrie.map((row, index) => (
                           <TableRow 
-                            key={`${row.pression}-${row.debit}-${row.unite}`}
+                            key={`${row.pressionAmont}-${row.debit}-${row.unite}`}
                             className={`
                               transition-colors duration-150
                               ${row.isSelected ? 'aep-row-highlight' : ''}
-                              ${row.unite === 'lmin' ? 'aep-table-row-lmin' : 'aep-table-row-m3h'}
+                              ${row.isNonExploitable ? 'bg-red-50 opacity-60' : ''}
+                              ${!row.isNonExploitable && row.unite === 'lmin' ? 'aep-table-row-lmin' : ''}
+                              ${!row.isNonExploitable && row.unite === 'm3h' ? 'aep-table-row-m3h' : ''}
                               hover:bg-[#DBEAFE]/50
                             `}
                             data-testid={`table-row-${index}`}
                           >
-                            <TableCell className="font-mono-data text-sm">{row.pression}</TableCell>
+                            <TableCell className="font-mono-data text-sm">{row.pressionAmont} bar</TableCell>
+                            <TableCell className="font-mono-data text-sm text-amber-600">{row.pressionAval} bar</TableCell>
+                            <TableCell className={`font-mono-data text-sm font-medium ${row.pressionExploitable > 0 ? 'text-[#059669]' : 'text-red-500'}`}>
+                              {row.pressionExploitable} bar
+                            </TableCell>
                             <TableCell className="font-mono-data text-sm">{row.debit}</TableCell>
                             <TableCell>
                               <Badge 
@@ -918,24 +1110,20 @@ Résultats:
                               </Badge>
                             </TableCell>
                             <TableCell className="font-mono-data text-sm">{row.rendement}%</TableCell>
-                            <TableCell className="text-sm">{row.mode}</TableCell>
-                            <TableCell className="font-mono-data text-sm text-right">
-                              {formatNumber(row.puissanceTheoriqueW)}
-                            </TableCell>
                             <TableCell className="font-mono-data text-sm text-right">
                               {formatNumber(row.puissanceTheoriqueKW, 4)}
                             </TableCell>
                             <TableCell className="font-mono-data text-sm text-right text-[#059669] font-medium">
-                              {formatNumber(row.puissanceUtileW)}
-                            </TableCell>
-                            <TableCell className="font-mono-data text-sm text-right text-[#059669] font-medium">
                               {formatNumber(row.puissanceUtileKW, 4)}
-                            </TableCell>
-                            <TableCell className="font-mono-data text-sm text-right">
-                              {formatNumber(row.energieTheoriqueKWh)}
                             </TableCell>
                             <TableCell className="font-mono-data text-sm text-right text-[#059669] font-medium">
                               {formatNumber(row.energieUtileKWh)}
+                            </TableCell>
+                            <TableCell className="font-mono-data text-sm text-right">
+                              {formatPrice(row.revenusVenteEDF)}
+                            </TableCell>
+                            <TableCell className="font-mono-data text-sm text-right text-[#059669] font-medium">
+                              {formatPrice(row.revenusAutoconsommation)}
                             </TableCell>
                           </TableRow>
                         ))}
@@ -957,6 +1145,10 @@ Résultats:
                       <div className="w-4 h-4 bg-[#DBEAFE] border-l-2 border-l-[#1E3A8A] border border-[#CBD5E1] rounded-sm"></div>
                       <span>Combinaison sélectionnée</span>
                     </div>
+                    <div className="flex items-center gap-2">
+                      <div className="w-4 h-4 bg-red-50 border border-red-200 rounded-sm"></div>
+                      <span>Pression non exploitable (≤3 bars)</span>
+                    </div>
                   </div>
                 </CardContent>
               </CollapsibleContent>
@@ -964,9 +1156,12 @@ Résultats:
           </Collapsible>
 
           {/* Pied de page */}
-          <footer className="text-center text-xs text-[#475569] py-4">
+          <footer className="text-center text-xs text-[#475569] py-4 space-y-2">
             <p>
               Calculatrice de potentiel énergétique AEP — Outil d'estimation théorique
+            </p>
+            <p className="font-medium text-[#0F172A]">
+              ELECTRON INDUSTRIE - Bureau d'études Industrie Mécanique
             </p>
           </footer>
         </div>
