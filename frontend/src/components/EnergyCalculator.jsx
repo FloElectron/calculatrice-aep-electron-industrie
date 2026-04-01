@@ -111,7 +111,7 @@ const DEFAULTS = {
   pressionAmont: 4,
   unite: 'm3h',
   debit: 10,
-  rendement: 70,
+  rendement: 50,
   mode: 'journalier'
 };
 
@@ -217,7 +217,7 @@ export const EnergyCalculator = () => {
   const [mode, setMode] = useState(DEFAULTS.mode);
   
   // États UI
-  const [showTable, setShowTable] = useState(true);
+  const [showTable, setShowTable] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [copied, setCopied] = useState(false);
