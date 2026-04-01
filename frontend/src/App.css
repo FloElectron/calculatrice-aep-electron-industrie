@@ -1,34 +1,199 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+/**
+ * Styles globaux - Calculatrice AEP
+ * 
+ * Design industriel / bureau d'étude
+ * Thème clair avec accents bleu foncé et gris
+ */
+
+/* Reset et base */
+.App {
+  min-height: 100vh;
+  background-color: #F8FAFC;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+/* Typographie monospace pour les données */
+.font-mono-data {
+  font-family: 'IBM Plex Mono', monospace;
+  font-weight: 500;
+  font-feature-settings: 'tnum' on, 'lnum' on;
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+/* Styles pour les éléments interactifs */
+.aep-input:focus {
+  outline: none;
+  ring: 2px;
+  ring-color: #1E3A8A;
+  ring-offset: 1px;
 }
 
-.App-link {
-    color: #61dafb;
+/* Animation subtile pour les transitions */
+.aep-transition {
+  transition: all 150ms ease-in-out;
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+/* Styles de boutons industriels */
+.aep-btn-primary {
+  background-color: #1E3A8A;
+  color: #FFFFFF;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  padding: 0.5rem 1.5rem;
+  border-radius: 2px;
+  transition: background-color 150ms ease-in-out;
+}
+
+.aep-btn-primary:hover {
+  background-color: #172554;
+}
+
+.aep-btn-secondary {
+  background-color: transparent;
+  border: 1px solid #CBD5E1;
+  color: #0F172A;
+  font-weight: 600;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.05em;
+  padding: 0.5rem 1rem;
+  border-radius: 2px;
+  transition: background-color 150ms ease-in-out;
+}
+
+.aep-btn-secondary:hover {
+  background-color: #F1F5F9;
+}
+
+/* Cartes avec bordures nettes */
+.aep-card {
+  background-color: #FFFFFF;
+  border: 1px solid #CBD5E1;
+  border-radius: 2px;
+}
+
+/* Note technique */
+.aep-note {
+  background-color: #F1F5F9;
+  border-left: 4px solid #1E3A8A;
+  padding: 1rem;
+  font-size: 0.75rem;
+  color: #475569;
+}
+
+/* Tableau dense */
+.aep-table {
+  font-size: 0.875rem;
+}
+
+.aep-table thead {
+  background-color: #FFFFFF;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+}
+
+.aep-table th {
+  font-weight: 600;
+  color: #0F172A;
+  padding: 0.75rem 1rem;
+  border-bottom: 2px solid #CBD5E1;
+}
+
+.aep-table td {
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid #E2E8F0;
+}
+
+/* Alternance de couleurs pour les lignes */
+.aep-table tbody tr:nth-child(even) {
+  background-color: #F8FAFC;
+}
+
+.aep-table tbody tr:nth-child(odd) {
+  background-color: #FFFFFF;
+}
+
+/* Hover sur les lignes */
+.aep-table tbody tr:hover {
+  background-color: #DBEAFE;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+  .aep-table {
+    font-size: 0.75rem;
+  }
+  
+  .aep-table th,
+  .aep-table td {
+    padding: 0.5rem 0.75rem;
+  }
+}
+
+/* Print styles */
+@media print {
+  .no-print {
+    display: none !important;
+  }
+  
+  .App {
+    background-color: #FFFFFF;
+  }
+  
+  .aep-card {
+    box-shadow: none;
+    border: 1px solid #000000;
+  }
+}
+
+/* Animations */
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.aep-fade-in {
+  animation: fadeIn 200ms ease-out;
+}
+
+/* Slider customization */
+[data-testid="pression-slider"] [data-orientation="horizontal"] {
+  height: 8px;
+  background-color: #E2E8F0;
+}
+
+[data-testid="pression-slider"] [role="slider"] {
+  background-color: #1E3A8A;
+  border: 2px solid #FFFFFF;
+  width: 20px;
+  height: 20px;
+}
+
+[data-testid="pression-slider"] [role="slider"]:hover {
+  background-color: #172554;
+}
+
+/* Scrollbar pour le tableau */
+.overflow-x-auto::-webkit-scrollbar {
+  height: 6px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-track {
+  background-color: #F1F5F9;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb {
+  background-color: #CBD5E1;
+  border-radius: 3px;
+}
+
+.overflow-x-auto::-webkit-scrollbar-thumb:hover {
+  background-color: #94A3B8;
 }
