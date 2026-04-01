@@ -79,8 +79,8 @@ const LOGO_URL = "https://customer-assets.emergentagent.com/job_pressure-flow-ca
 // Pression aval minimale imposée (seuil de service)
 const PRESSION_AVAL_MIN = 3;
 
-// Pressions amont disponibles (1 à 8 bars)
-const PRESSIONS_AMONT = [1, 2, 3, 4, 5, 6, 7, 8];
+// Pressions amont disponibles (1 à 12 bars)
+const PRESSIONS_AMONT = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
 // Débits selon l'unité
 const DEBITS_LMIN = [1, 10, 20, 50, 100];
@@ -554,7 +554,7 @@ Revenus potentiels (période: ${MODES_DUREE[mode].label}):
                     value={[pressionAmont]}
                     onValueChange={(v) => setPressionAmont(v[0])}
                     min={1}
-                    max={8}
+                    max={12}
                     step={1}
                     className="w-full"
                   />
