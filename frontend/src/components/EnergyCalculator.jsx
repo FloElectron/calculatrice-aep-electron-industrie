@@ -485,29 +485,49 @@ Résultats:
                   <Label className="text-sm font-medium text-[#0F172A]">
                     Débit ({unite === 'lmin' ? 'L/min' : 'm³/h'})
                   </Label>
-                  <Select 
-                    value={debit.toString()} 
-                    onValueChange={(v) => setDebit(Number(v))}
-                    data-testid="debit-select"
-                  >
-                    <SelectTrigger 
-                      className="w-full border-[#CBD5E1] rounded-sm font-mono-data"
-                      data-testid="debit-trigger"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {debitsDisponibles.map(d => (
-                        <SelectItem 
-                          key={d} 
-                          value={d.toString()}
-                          data-testid={`debit-${d}`}
-                        >
-                          {d} {unite === 'lmin' ? 'L/min' : 'm³/h'}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
+                  
+                  {/* Champ de saisie libre */}
+                  <div className="flex gap-2">
+                    <Input
+                      type="number"
+                      min="0.1"
+                      step="0.1"
+                      value={debit}
+                      onChange={(e) => {
+                        const val = parseFloat(e.target.value);
+                        if (!isNaN(val) && val > 0) {
+                          setDebit(val);
+                        }
+                      }}
+                      className="flex-1 border-[#CBD5E1] rounded-sm font-mono-data"
+                      data-testid="debit-input"
+                      placeholder="Saisir un débit"
+                    />
+                    <span className="flex items-center text-sm text-[#475569] font-mono-data min-w-[50px]">
+                      {unite === 'lmin' ? 'L/min' : 'm³/h'}
+                    </span>
+                  </div>
+                  
+                  {/* Suggestions de débits prédéfinis */}
+                  <div className="flex flex-wrap gap-2">
+                    <span className="text-xs text-[#475569] self-center mr-1">Suggestions :</span>
+                    {debitsDisponibles.map(d => (
+                      <Button
+                        key={d}
+                        variant={debit === d ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => setDebit(d)}
+                        className={`h-7 px-3 text-xs font-mono-data rounded-sm ${
+                          debit === d 
+                            ? 'bg-[#1E3A8A] hover:bg-[#172554] text-white' 
+                            : 'border-[#CBD5E1] text-[#0F172A] hover:bg-[#F1F5F9]'
+                        }`}
+                        data-testid={`debit-suggestion-${d}`}
+                      >
+                        {d}
+                      </Button>
+                    ))}
+                  </div>
                 </div>
 
                 <Separator className="bg-[#CBD5E1]" />
