@@ -1,0 +1,87 @@
+{
+  "theme": "light",
+  "archetype": "4 (Swiss & High-Contrast / Industrial Engineering)",
+  "design_philosophy": "Industrial, sober, highly credible, engineered. Function over form. Emphasize clarity, data density, and technical precision. Use sharp edges and stark contrasts to convey authority.",
+  "colors": {
+    "background": "#F8FAFC",
+    "surface": "#FFFFFF",
+    "primary": "#1E3A8A",
+    "primary_hover": "#172554",
+    "secondary": "#E2E8F0",
+    "text_main": "#0F172A",
+    "text_muted": "#475569",
+    "border": "#CBD5E1",
+    "accent_blue": "#2563EB",
+    "accent_green": "#059669",
+    "accent_red": "#DC2626"
+  },
+  "typography": {
+    "headings": {
+      "family": "IBM Plex Sans, sans-serif",
+      "weight": "600",
+      "tracking": "tracking-tight"
+    },
+    "body": {
+      "family": "IBM Plex Sans, sans-serif",
+      "size": "text-sm",
+      "line_height": "leading-relaxed"
+    },
+    "data_and_numbers": {
+      "family": "IBM Plex Mono, monospace",
+      "weight": "500",
+      "size": "text-sm"
+    }
+  },
+  "layout_and_spacing": {
+    "grid_strategy": "Control Room Grid (Dense, data correlation). Tight gaps (gap-4 or gap-6).",
+    "container_padding": "p-6 or p-8 for main containers, p-4 for internal widgets.",
+    "border_radius": "rounded-sm (2px) to rounded-none for a sharp, technical look.",
+    "borders": "1px solid #CBD5E1 on all cards and widgets. No heavy shadows, rely on borders for structure."
+  },
+  "components": {
+    "inputs_and_selectors": {
+      "style": "Technical and precise. Use Shadcn Slider for pressure (1-8 bars) with visible tick marks. Use Shadcn Select or Toggle Groups for units and efficiency. Inputs should have Mono font for values.",
+      "states": "Focus: ring-2 ring-primary ring-offset-1."
+    },
+    "buttons": {
+      "primary": "bg-[#1E3A8A] text-white hover:bg-[#172554] rounded-sm font-semibold tracking-wide uppercase text-xs px-6 py-2 transition-colors",
+      "secondary": "bg-transparent border border-[#CBD5E1] text-[#0F172A] hover:bg-[#F1F5F9] rounded-sm uppercase text-xs px-4 py-2"
+    },
+    "results_panel": {
+      "style": "High contrast metrics. Background: #1E3A8A, Text: #F8FAFC. Numbers in IBM Plex Mono. Large clear typography for kW and kWh."
+    },
+    "table": {
+      "style": "Dense, striped rows (bg-white even, bg-slate-50 odd). Sticky header. Columns sortable. Monospace numbers.",
+      "actions": "Export CSV button prominently placed at the top right of the table."
+    },
+    "technical_notes": {
+      "style": "Subtle callout box. bg-[#F1F5F9] border-l-4 border-[#1E3A8A] p-4 text-xs text-[#475569]."
+    }
+  },
+  "motion_and_interactions": {
+    "hover_states": "Subtle background shifts (e.g., bg-slate-50 to bg-slate-100). Explicit text color changes.",
+    "transitions": "Fast and crisp. duration-150 ease-in-out.",
+    "table_toggle": "Smooth accordion style collapse/expand for the main combinations table."
+  },
+  "icons_library": "lucide-react",
+  "image_urls": [
+    {
+      "url": "https://images.unsplash.com/photo-1769527265346-dff83f68e65e?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NTYxOTF8MHwxfHNlYXJjaHwyfHx3YXRlciUyMGVuZ2luZWVyaW5nJTIwaW5kdXN0cmlhbCUyMHBpcGV8ZW58MHx8fHwxNzc1MDMyOTg5fDA&ixlib=rb-4.1.0&q=85",
+      "description": "Large industrial water pipe crossing a canal",
+      "category": "banner_background_or_empty_state"
+    }
+  ],
+  "instructions_to_main_agent": [
+    "Install Google Fonts 'IBM Plex Sans' and 'IBM Plex Mono' in the global CSS or index.html.",
+    "All UI text must be in French.",
+    "Build a robust 'Calculatrice énergétique' as the core UI component. Use a two-column bento layout on desktop: Left column for Parameter Selectors, Right column for the Synthetic Results Area.",
+    "Input Controls: 'Pression' (Slider 1-8 bars), 'Débit' (Input + Toggle for L/min or m³/h), 'Rendement' (Toggle Group 50%, 60%, 70%, 80%), 'Durée' (Select: journalier/mensuel/annuel).",
+    "Results Area: Make it highly visible with the dark blue background (#1E3A8A). Display 'Puissance théorique/utile (W, kW)' and 'Énergie théorique/utile (kWh)'.",
+    "Combinations Table: Display a table below the calculator showing combinations of inputs. Include sorting, search, and an 'Export CSV' functionality. Add a toggle to hide/show this table.",
+    "Technical Notes: Create an 'Hypothèses de calcul' section explaining the theoretical vs useful potential difference. Style it as an engineering note.",
+    "Since it will be embedded in a Joomla site, ensure the React app has no full-page scrolling lock and gracefully fits its container (responsive). Do not use a header navigation unless necessary for the app itself.",
+    "Use 'IBM Plex Mono' for all numerical data, inputs, and table cells to maintain the technical industrial aesthetic.",
+    "Include 'Réinitialiser', 'Calculer', and 'Copier les résultats' buttons.",
+    "Add 'data-testid' attributes to all interactive elements for testing."
+  ]
+}
