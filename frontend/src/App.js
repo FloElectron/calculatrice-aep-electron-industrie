@@ -10,6 +10,15 @@ import { BrowserRouter, Routes, Route } from "react-router-dom";
 import { Toaster } from "./components/ui/sonner";
 import EnergyCalculator from "./components/EnergyCalculator";
 
+// Options de style pour les toasts (extrait pour éviter les objets inline)
+const TOAST_STYLE = {
+  fontFamily: 'IBM Plex Sans, sans-serif',
+};
+
+const TOAST_OPTIONS = {
+  style: TOAST_STYLE,
+};
+
 function App() {
   return (
     <div className="App">
@@ -18,11 +27,7 @@ function App() {
         position="top-right" 
         richColors 
         closeButton
-        toastOptions={{
-          style: {
-            fontFamily: 'IBM Plex Sans, sans-serif',
-          },
-        }}
+        toastOptions={TOAST_OPTIONS}
       />
       
       <BrowserRouter>
