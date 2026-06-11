@@ -1,70 +1,154 @@
-# Getting Started with Create React App
+# Calculatrice de Potentiel Énergétique AEP
 
-This project was bootstrapped with [Create React App](https://github.com/facebook/create-react-app).
+## ELECTRON INDUSTRIE - Bureau d'études Industrie Mécanique
 
-## Available Scripts
+Application web pour calculer le potentiel énergétique récupérable d'un réseau d'Alimentation en Eau Potable (AEP).
 
-In the project directory, you can run:
+![Calculatrice AEP](https://customer-assets.emergentagent.com/job_pressure-flow-calc/artifacts/fri9fbwq_ELECTRON%20INDUSTRIE%20PPT.png)
 
-### `npm start`
+## Fonctionnalités
 
-Runs the app in the development mode.\
-Open [http://localhost:3000](http://localhost:3000) to view it in your browser.
+- **Calcul de pression exploitable** : Pression amont - 3 bars (seuil de service minimal)
+- **Plage de pression** : 1 à 12 bars
+- **Unités de débit** : L/min ou m³/h avec saisie libre et suggestions
+- **Rendements** : 50%, 60%, 70%, 80%
+- **Modes de durée** : 1h, 4h, 8h, 12h, Journalier (24h), Mensuel (720h), Annuel (8760h)
+- **Calculs** :
+  - Puissance théorique et utile (W, kW)
+  - Énergie théorique et utile (kWh)
+  - Revenus potentiels : Vente EDF (0,04 €/kWh) et Autoconsommation (0,19 €/kWh)
+- **Tableau des combinaisons** : Toutes les combinaisons possibles avec tri et recherche
+- **Export CSV** : Compatible Excel
 
-The page will reload when you make changes.\
-You may also see any lint errors in the console.
+## Formules de calcul
 
-### `npm test`
+```
+Pression exploitable = max(Pression amont - 3, 0)
 
-Launches the test runner in the interactive watch mode.\
-See the section about [running tests](https://facebook.github.io/create-react-app/docs/running-tests) for more information.
+Si débit en m³/h : P(W) = 27,78 × pression exploitable × débit
+Si débit en L/min : P(W) = 1,667 × pression exploitable × débit
 
-### `npm run build`
+Puissance utile = Puissance théorique × rendement
+Énergie (kWh) = Puissance (kW) × durée (h)
+```
 
-Builds the app for production to the `build` folder.\
-It correctly bundles React in production mode and optimizes the build for the best performance.
+## Installation locale
 
-The build is minified and the filenames include the hashes.\
-Your app is ready to be deployed!
+### Prérequis
+- Node.js (version 16 ou supérieure)
+- Yarn ou npm
 
-See the section about [deployment](https://facebook.github.io/create-react-app/docs/deployment) for more information.
+### Installation
 
-### `npm run eject`
+```bash
+# Cloner le repository
+git clone <votre-repo>
+cd frontend
 
-**Note: this is a one-way operation. Once you `eject`, you can't go back!**
+# Installer les dépendances
+yarn install
+# ou
+npm install
 
-If you aren't satisfied with the build tool and configuration choices, you can `eject` at any time. This command will remove the single build dependency from your project.
+# Lancer en développement
+yarn start
+# ou
+npm start
 
-Instead, it will copy all the configuration files and the transitive dependencies (webpack, Babel, ESLint, etc) right into your project so you have full control over them. All of the commands except `eject` will still work, but they will point to the copied scripts so you can tweak them. At this point you're on your own.
+# Construire pour la production
+yarn build
+# ou
+npm run build
+```
 
-You don't have to ever use `eject`. The curated feature set is suitable for small and middle deployments, and you shouldn't feel obligated to use this feature. However we understand that this tool wouldn't be useful if you couldn't customize it when you are ready for it.
+## Structure du projet
 
-## Learn More
+```
+frontend/
+├── public/
+│   └── index.html          # Page HTML principale
+├── src/
+│   ├── components/
+│   │   ├── aep/
+│   │   │   ├── CombinationsTable.jsx  # Tableau des combinaisons
+│   │   │   ├── ParametersCard.jsx     # Carte des paramètres
+│   │   │   └── ResultsCard.jsx        # Carte des résultats
+│   │   ├── ui/                        # Composants UI (Shadcn)
+│   │   └── EnergyCalculator.jsx       # Composant principal
+│   ├── hooks/
+│   │   └── useAEPCalculator.js        # Hook de logique métier
+│   ├── lib/
+│   │   ├── aep-calculations.js        # Fonctions de calcul
+│   │   ├── aep-constants.js           # Constantes (pressions, tarifs, etc.)
+│   │   └── utils.js                   # Utilitaires
+│   ├── App.js                         # Application principale
+│   ├── App.css                        # Styles de l'application
+│   ├── index.js                       # Point d'entrée
+│   └── index.css                      # Styles globaux (Tailwind)
+├── package.json
+├── tailwind.config.js
+└── craco.config.js
+```
 
-You can learn more in the [Create React App documentation](https://facebook.github.io/create-react-app/docs/getting-started).
+## Configuration
 
-To learn React, check out the [React documentation](https://reactjs.org/).
+### Modifier les constantes
 
-### Code Splitting
+Éditez `src/lib/aep-constants.js` pour modifier :
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/code-splitting](https://facebook.github.io/create-react-app/docs/code-splitting)
+- `PRESSION_AVAL_MIN` : Seuil de pression aval (défaut: 3 bars)
+- `MAX_PRESSURE_BARS` : Pression maximale (défaut: 12 bars)
+- `TARIFS` : Tarifs de vente EDF et autoconsommation
+- `DEFAULTS` : Valeurs par défaut (pression, débit, rendement, etc.)
+- `MODES_DUREE` : Modes de durée disponibles
 
-### Analyzing the Bundle Size
+### Modifier le logo
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size](https://facebook.github.io/create-react-app/docs/analyzing-the-bundle-size)
+Remplacez l'URL dans `LOGO_URL` de `src/lib/aep-constants.js`
 
-### Making a Progressive Web App
+## Déploiement
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app](https://facebook.github.io/create-react-app/docs/making-a-progressive-web-app)
+### Option 1 : Hébergement statique
 
-### Advanced Configuration
+Après `yarn build`, le dossier `build/` contient tous les fichiers statiques.
+Copiez-les sur n'importe quel serveur web (Apache, Nginx, etc.).
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/advanced-configuration](https://facebook.github.io/create-react-app/docs/advanced-configuration)
+### Option 2 : Intégration WordPress via iframe
 
-### Deployment
+```html
+<iframe 
+  src="https://votre-domaine.com" 
+  width="100%" 
+  height="1200" 
+  frameborder="0"
+  style="border: none;">
+</iframe>
+```
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/deployment](https://facebook.github.io/create-react-app/docs/deployment)
+### Option 3 : Netlify / Vercel
 
-### `npm run build` fails to minify
+```bash
+# Netlify
+npm install -g netlify-cli
+netlify deploy --prod --dir=build
 
-This section has moved here: [https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify](https://facebook.github.io/create-react-app/docs/troubleshooting#npm-run-build-fails-to-minify)
+# Vercel
+npm install -g vercel
+vercel --prod
+```
+
+## Technologies utilisées
+
+- **React** 18
+- **Tailwind CSS** 3
+- **Shadcn/UI** - Composants UI
+- **Lucide React** - Icônes
+- **Sonner** - Notifications toast
+
+## Licence
+
+Propriété de ELECTRON INDUSTRIE - Bureau d'études Industrie Mécanique
+
+## Contact
+
+Site web : [www.electron-industrie.fr](https://www.electron-industrie.fr)
